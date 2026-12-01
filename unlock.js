@@ -7,7 +7,7 @@
   const supplied = params.get('unlock');
   if (supplied !== null) history.replaceState(null,'',location.pathname+location.search);
   const storageLabel = 'v41';
-  const revisions = {"reader": "188b2530bbe11d17", "si": "2b791423eab68806"};
+  const revisions = {"reader": "89f66884f2a69e29", "si": "2b791423eab68806"};
   function keyStore() {
     return new Promise((resolve,reject) => {
       const request = indexedDB.open('mpb-reader-private-access',1);
