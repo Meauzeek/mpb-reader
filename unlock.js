@@ -60,11 +60,22 @@
       enter.hidden=false;
       return;
     }
-    const [html,pdf] = await Promise.all([decrypt('reader',key),decrypt('si',key)]);
+    const html = await decrypt('reader',key);
     if (supplied) await storeKey(key).catch(()=>{});
-    const pdfUrl = URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));
-    const content = new TextDecoder().decode(html).replace('@@PRIVATE_SI@@',pdfUrl);
+    let supplement;
+    function openSupplement(page){
+      const tab=window.open('about:blank','_blank');
+      if(!tab)return;
+      tab.opener=null;
+      tab.document.title='补充材料';
+      tab.document.body.textContent='正在打开补充材料…';
+      if(!supplement)supplement=decrypt('si',key).then(pdf=>URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}))).catch(err=>{supplement=null;throw err;});
+      supplement.then(url=>{if(!tab.closed)tab.location.replace(url+'#page='+page);}).catch(()=>{if(!tab.closed)tab.document.body.textContent='补充材料下载未完成，请返回审阅页重试。';});
+    }
+    const content = new TextDecoder().decode(html).replace("const src='@@PRIVATE_SI@@';window.open(src+'#page='+pg,'_blank','noopener');","window.openPrivateSupplement(pg);");
+    if(content.includes('@@PRIVATE_SI@@'))throw Error('补充材料入口异常');
     document.open(); document.write(content); document.close();
+    window.openPrivateSupplement=openSupplement;
   } catch {
     status.textContent='未能打开审阅包。请检查网络，或从私有入口重新进入。';
     enter.hidden=false;
