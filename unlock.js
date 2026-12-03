@@ -29,11 +29,24 @@
     } finally { db.close(); }
   }
   async function decrypt(name,key) {
-    const response = await fetch(new URL('./'+name+'.bin?v='+revisions[name],location.href),{credentials:'omit',cache:'force-cache'});
-    if (!response.ok) throw Error('下载失败');
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    const data = {name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode('mpb-reader-v41:'+name)};
-    return crypto.subtle.decrypt(data,key,bytes.subarray(12));
+    const suffix=name+'.bin?v='+revisions[name];
+    const controller=new AbortController();
+    async function retrieve(url){
+      const response=await fetch(url,{credentials:'omit',cache:'force-cache',referrerPolicy:'no-referrer',signal:controller.signal});
+      if(!response.ok)throw Error('下载失败');
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      const version=Array.from(digest.slice(0,8),b=>b.toString(16).padStart(2,'0')).join('');
+      if(version!==revisions[name])throw Error('文件版本不符');
+      return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode('mpb-reader-v41:'+name)},key,bytes.subarray(12));
+    }
+    let wake;
+    const delay=new Promise(resolve=>{wake=resolve;});
+    const timer=setTimeout(wake,10000);
+    const primary=retrieve(new URL('./'+suffix,location.href)).catch(err=>{wake();throw err;});
+    const alternate=delay.then(()=>retrieve('https://raw.githubusercontent.com/Meauzeek/mpb-reader/main/'+suffix));
+    try{return await Promise.any([primary,alternate]);}
+    finally{clearTimeout(timer);controller.abort();}
   }
   try {
     let key;
