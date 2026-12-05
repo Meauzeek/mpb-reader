@@ -59,7 +59,7 @@
       key = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
     } else { key = await storeKey(null).catch(()=>null); }
     if (!key) {
-      status.textContent='首次使用，请登录存放稿件入口的 GitHub 账号。';
+      status.textContent='此浏览器还没有解锁记录。请用有权限的 GitHub 账号（如 Meauzeek）打开私有入口，再点里面的审阅链接。看到 404 时，请先检查登录账号。';
       enter.hidden=false;
       return;
     }
